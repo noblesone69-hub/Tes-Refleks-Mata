@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tes Refleks Mata</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #121212;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: filter 0.5s ease;
+        }
+        h1 {
+            margin: 0 0 5px 0;
+            font-size: 24px;
+            letter-spacing: 2px;
+            color: #00e676;
+        }
+        p {
+            margin: 0 0 20px 0;
+            font-size: 14px;
+            color: #aaaaaa;
+            text-align: center;
+            padding: 0 20px;
+        }
+        canvas {
+            background-color: #1e1e1e;
+            border-radius: 50%;
+            box-shadow: 0 0 30px rgba(0, 230, 118, 0.15);
+            cursor: pointer;
+        }
+        .info {
+            margin-top: 20px;
+            font-size: 16px;
+            color: #cccccc;
+        }
+        #jumpscare {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: #000000;
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        #jumpscare svg {
+            width: 100%;
+            height: 100%;
+            max-width: 600px;
+            animation: shake 0.08s infinite;
+        }
+        @keyframes shake {
+            0% { transform: translate(8px, 8px) scale(1.05); }
+            25% { transform: translate(-8px, -6px) scale(1.15); }
+            50% { transform: translate(-6px, 8px) scale(1.05); }
+            75% { transform: translate(8px, -8px) scale(1.2); }
+            100% { transform: translate(0px, 0px) scale(1.1); }
+        }
+    </style>
+</head>
+<body>
+    <h1>TES REFLEKS MATA</h1>
+    <p id="subtitle">Capai Skor 10 untuk lulus tes! (Nyalakan suara)</p>
+    <canvas id="gameCanvas" width="320" height="320"></canvas>
+    <div class="info">Target Lulus: <span style="color:#00e676; font-weight:bold;">10</span></div>
+    <div id="jumpscare">
+        <svg viewBox="0 0 400 400" xmlns="http://w3.org">
+            <rect width="400" height="400" fill="#000"/>
+            <path d="M90,180 C90,70 310,70 310,180 C310,250 270,280 260,350 L140,350 C130,280 90,250 90,180 Z" fill="#e0e0e0"/>
+            <path d="M105,180 C105,90 295,90 295,180 C295,240 260,270 250,340 L150,340 C140,270 105,240 105,180 Z" fill="#bdbdbd"/>
+            <ellipse cx="145" cy="175" rx="35" ry="45" fill="#050505" transform="rotate(-10 145 175)"/>
+            <ellipse cx="255" cy="175" rx="35" ry="45" fill="#050505" transform="rotate(10 255 175)"/>
+            <circle cx="148" cy="175" r="10" fill="#ff0000"/>
+            <circle cx="148" cy="175" r="3" fill="#ffffff"/>
+            <circle cx="252" cy="175" r="10" fill="#ff0000"/>
+            <circle cx="252" cy="175" r="3" fill="#ffffff"/>
+            <path d="M200,205 L185,240 L200,235 L215,240 Z" fill="#050505"/>
+            <ellipse cx="200" cy="295" rx="45" ry="60" fill="#050505"/>
+            <ellipse cx="200" cy="295" rx="35" ry="50" fill="#3a0000"/>
+            <polygon points="165,260 175,280 185,260 195,282 205,260 215,282 225,260 235,280" fill="#e0e0e0"/>
+            <polygon points="165,330 175,310 185,330 195,308 205,330 215,308 225,330 235,310" fill="#e0e0e0"/>
+            <path d="M145,218 Q140,250 145,280" stroke="#990000" stroke-width="6" fill="none" stroke-linecap="round"/>
+            <path d="M255,218 Q260,260 252,295" stroke="#990000" stroke-width="6" fill="none" stroke-linecap="round"/>
+            <path d="M165,330 Q160,365 165,390" stroke="#990000" stroke-width="8" fill="none" stroke-linecap="round"/>
+            <path d="M235,330 Q240,360 232,385" stroke="#990000" stroke-width="8" fill="none" stroke-linecap="round"/>
+        </svg>
+    </div>
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const jumpscareDiv = document.getElementById('jumpscare');
+        const subtitle = document.getElementById('subtitle');
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        const radius = 110;
+        let score = 0;
+        const targetFinish = 10;
+        let angle = 0;
+        let speed = 0.038;
+        let direction = 1;
+        let targetStart = 0;
+        let targetSize = 0.75;
+        let gameOver = false;
+        let flashColor = null;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playScream() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc1.type = 'sawtooth';
+            osc2.type = 'square';
+            osc1.frequency.setValueAtTime(600, now);
+            osc1.frequency.linearRampToValueAtTime(1400, now + 0.15);
+            osc1.frequency.linearRampToValueAtTime(950, now + 0.4);
+            osc1.frequency.linearRampToValueAtTime(1600, now + 0.7);
+            osc1.frequency.exponentialRampToValueAtTime(300, now + 1.5);
+            osc2.frequency.setValueAtTime(615, now);
+            osc2.frequency.linearRampToValueAtTime(1450, now + 0.15);
+            osc2.frequency.linearRampToValueAtTime(920, now + 0.4);
+            osc2.frequency.linearRampToValueAtTime(1650, now + 0.7);
+            osc2.frequency.exponentialRampToValueAtTime(280, now + 1.5);
+            gain.gain.setValueAtTime(1.0, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 1.5);
+            osc1.connect(gain);
+            osc2.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + 1.5);
+            osc2.stop(now + 1.5);
+        }
+
+        function playBeep(freq) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function triggerJumpscare() {
+            gameOver = true;
+            document.body.style.filter = 'brightness(1)';
+            jumpscareDiv.style.display = 'flex';
+            if (navigator.vibrate) navigator.vibrate([400, 100, 400, 100, 600]);
+            playScream();
+            setTimeout(() => {
+                jumpscareDiv.onclick = () => {
+                    jumpscareDiv.style.display = 'none';
+                    resetGame();
+                };
+            }, 2500);
+        }
+
+        function setNewTarget() {
+            let offset = (Math.random() * Math.PI) + (Math.PI / 2);
+            targetStart = (angle + (offset * direction)) % (Math.PI * 2);
+            if (targetStart < 0) targetStart += Math.PI * 2;
+        }
+
+        function resetGame() {
+            score = 0;
+            speed = 0.038;
+            targetSize = 0.75;
+            direction = 1;
+            gameOver = false;
+            document.body.style.filter = 'brightness(1)';
+            subtitle.textContent = 'Capai Skor 10 untuk lulus tes!';
+            subtitle.style.color = '#aaaaaa';
+            setNewTarget();
+        }
+
+        function triggerFlash(color) {
+            flashColor = color;
+            setTimeout(() => { flashColor = null; }, 150);
+        }
+
+        function checkHit() {
+            initAudio();
+            if (gameOver) { resetGame(); return; }
+            let currentAngle = angle % (Math.PI * 2);
+            if (currentAngle < 0) currentAngle += Math.PI * 2;
+            let targetEnd = (targetStart + targetSize) % (Math.PI * 2);
+            let hit = (targetStart < targetEnd) ? (currentAngle >= targetStart && currentAngle <= targetEnd) : (currentAngle >= targetStart || currentAngle <= targetEnd);
+
+            if (hit) {
+                score++;
+                if (score >= targetFinish) { triggerJumpscare(); return; }
+                playBeep(400 + (score * 50));
+                direction *= -1;
+                if (score === targetFinish - 1) {
+                    speed = 0.025;
+                    targetSize = 0.35;
+                    document.body.style.filter = 'brightness(0.45)';
+                    subtitle.textContent = '1 LAGI! FOKUS...';
+                    subtitle.style.color = '#00e676';
+                } else {
+                    speed = Math.min(0.08, speed + 0.004);
+                    targetSize = Math.max(0.4, targetSize - 0.03);
+                }
+                triggerFlash('#00e676');
+                setNewTarget();
+            } else {
+                gameOver = true;
+                document.body.style.filter = 'brightness(1)';
+                playBeep(150);
+                triggerFlash('#ff1744');
+            }
+        }
+
+        canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); checkHit(); });
+        window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); checkHit(); } });
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (flashColor) {
+                ctx.fillStyle = flashColor;
+                ctx.globalAlpha = 0.2;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.globalAlpha = 1.0;
+            }
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = '#333333';
+            ctx.lineWidth = 18;
+            ctx.stroke();
+
+            if (!gameOver) {
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, targetStart, targetStart + targetSize);
+                ctx.strokeStyle = '#00e676';
+                ctx.lineWidth = 18;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+            }
+
+            const ballX = centerX + Math.cos(angle) * radius;
+            const ballY = centerY + Math.sin(angle) * radius;
+            ctx.beginPath();
+            ctx.arc(ballX, ballY, 11, 0, Math.PI * 2);
+            ctx.fillStyle = gameOver ? '#ff1744' : '#ffffff';
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            if (gameOver && score < targetFinish) {
+                ctx.font = 'bold 26px sans-serif';
+                ctx.fillStyle = '#ff1744';
+                ctx.fillText('MELESET!', centerX, centerY - 15);
+                ctx.font = '16px sans-serif';
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText('Dikit lagi padahal!', centerX, centerY + 15);
+                ctx.font = '12px sans-serif';
+                ctx.fillStyle = '#aaaaaa';
+                ctx.fillText('Ketuk untuk coba lagi', centerX, centerY + 40);
+            } else {
+                ctx.font = 'bold 48px sans-serif';
+                ctx.fillText(score + '/10', centerX, centerY);
+            }
+
+            if (!gameOver) angle += speed * direction;
+            requestAnimationFrame(draw);
+        }
+
+        setNewTarget();
+        draw();
+    </script>
+</body>
+</html>
